@@ -621,6 +621,19 @@ function EditModal({
                       className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-sm outline-none focus:border-orange-400"
                     />
                   )}
+                  {q.type === "signature" && v.text && v.text.startsWith("ACCEPTED|") && (
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-2">
+                      <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-emerald-700 mb-1.5">
+                        <CheckCircle2 className="h-3 w-3" /> Consentimiento firmado
+                      </div>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={v.text.slice("ACCEPTED|".length)}
+                        alt="Firma"
+                        className="w-full max-h-32 object-contain bg-white rounded"
+                      />
+                    </div>
+                  )}
                   {q.type === "long_text" && (
                     <textarea
                       value={v.text ?? ""}

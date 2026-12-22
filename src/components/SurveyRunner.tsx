@@ -116,7 +116,13 @@ export default function SurveyRunner({ survey, requireName }: Props) {
     if (!current) return true;
     const a = answers[current.id];
     if (!a) return false;
-    if (a.type === "text") return a.value.trim().length > 0;
+    if (a.type === "text") {
+      // Firma: exige prefijo ACCEPTED| y un data URL válido
+      if (current.type === "signature") {
+        return a.value.startsWith("ACCEPTED|data:image/png;base64,");
+      }
+      return a.value.trim().length > 0;
+    }
     if (a.type === "num") return typeof a.value === "number" && !isNaN(a.value);
     if (a.type === "single") return a.value.length > 0;
     if (a.type === "multi") return a.value.length > 0;
@@ -663,6 +669,183 @@ function QuestionStage({
             )}
           </div>
         )}
+
+        {q.type === "signature" && (
+          <SignaturePad
+            consentText={q.helpText ?? ""}
+            value={value?.type === "text" ? value.value : ""}
+            onChange={(v) => onChange({ type: "text", value: v })}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SignaturePad({
+  consentText,
+  value,
+  onChange,
+}: {
+  consentText: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [accepted, setAccepted] = useState(false);
+  const drawing = useRef(false);
+  const last = useRef<{ x: number; y: number } | null>(null);
+  const hasInk = useRef(false);
+
+  // Stored value format: "ACCEPTED|<base64 PNG>" or ""
+  useEffect(() => {
+    if (value && value.startsWith("ACCEPTED|")) {
+      setAccepted(true);
+      const dataUrl = value.slice("ACCEPTED|".length);
+      const canvas = canvasRef.current;
+      if (!canvas || !dataUrl) return;
+      const img = new Image();
+      img.onload = () => {
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        hasInk.current = true;
+      };
+      img.src = dataUrl;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Redimensionar canvas al DPR real para firma nítida
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      ctx.scale(dpr, dpr);
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#ffffff";
+    }
+  }, []);
+
+  function getPos(e: React.PointerEvent<HTMLCanvasElement>) {
+    const rect = canvasRef.current!.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  function onPointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
+    e.preventDefault();
+    canvasRef.current?.setPointerCapture(e.pointerId);
+    drawing.current = true;
+    last.current = getPos(e);
+  }
+  function onPointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
+    if (!drawing.current) return;
+    const p = getPos(e);
+    const ctx = canvasRef.current?.getContext("2d");
+    if (!ctx || !last.current) return;
+    ctx.beginPath();
+    ctx.moveTo(last.current.x, last.current.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    last.current = p;
+    hasInk.current = true;
+  }
+  function onPointerUp() {
+    drawing.current = false;
+    last.current = null;
+    commit();
+  }
+  function commit() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    if (!hasInk.current || !accepted) {
+      onChange("");
+      return;
+    }
+    const dataUrl = canvas.toDataURL("image/png");
+    onChange(`ACCEPTED|${dataUrl}`);
+  }
+  function clear() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    ctx?.clearRect(0, 0, canvas.width, canvas.height);
+    hasInk.current = false;
+    if (accepted) onChange(""); // invalida hasta volver a firmar
+  }
+
+  // Cuando el usuario marca aceptar DESPUÉS de haber firmado
+  useEffect(() => {
+    commit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accepted]);
+
+  return (
+    <div className="space-y-4">
+      {consentText && (
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/80 leading-relaxed max-h-56 overflow-y-auto whitespace-pre-line">
+          {consentText}
+        </div>
+      )}
+
+      <label className="flex items-start gap-3 cursor-pointer select-none">
+        <span
+          className={`mt-0.5 shrink-0 h-5 w-5 rounded-md border-2 flex items-center justify-center transition ${
+            accepted
+              ? "border-orange-500 bg-orange-500"
+              : "border-white/30 bg-white/5"
+          }`}
+        >
+          {accepted && <Check className="h-3 w-3 text-white" strokeWidth={3} />}
+        </span>
+        <input
+          type="checkbox"
+          checked={accepted}
+          onChange={(e) => setAccepted(e.target.checked)}
+          className="sr-only"
+        />
+        <span className="text-sm text-white/85 leading-relaxed">
+          He leído y acepto las condiciones del <strong>Reto 90 Días</strong>.
+          Confirmo que la información proporcionada es verídica y me
+          comprometo a participar de forma responsable.
+        </span>
+      </label>
+
+      <div>
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-[10px] font-semibold uppercase tracking-widest text-white/50">
+            Firma aquí con tu dedo
+          </span>
+          <button
+            type="button"
+            onClick={clear}
+            className="text-xs text-white/60 hover:text-white underline underline-offset-2"
+          >
+            Borrar
+          </button>
+        </div>
+        <canvas
+          ref={canvasRef}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          className={`block w-full h-40 sm:h-48 rounded-2xl border-2 bg-white/[0.04] touch-none transition ${
+            accepted ? "border-orange-400/50" : "border-white/15"
+          }`}
+          style={{ touchAction: "none" }}
+        />
+        <p className="mt-2 text-xs text-white/40">
+          Fecha: {new Date().toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" })}
+        </p>
       </div>
     </div>
   );

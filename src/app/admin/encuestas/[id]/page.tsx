@@ -26,6 +26,7 @@ const QUESTION_TYPES = [
   { v: "nps", l: "NPS 0-10" },
   { v: "scale", l: "Escala 1-10" },
   { v: "times", l: "Horarios (reloj por fila)" },
+  { v: "signature", l: "Consentimiento + firma" },
 ];
 
 interface Question {
