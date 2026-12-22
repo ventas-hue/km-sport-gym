@@ -104,19 +104,23 @@ export default function SurveyRunner({ survey, requireName }: Props) {
   const current =
     step > 0 && step <= totalQuestions ? survey.questions[step - 1] : null;
 
+  function currentHasAnswer(): boolean {
+    if (!current) return true;
+    const a = answers[current.id];
+    if (!a) return false;
+    if (a.type === "text") return a.value.trim().length > 0;
+    if (a.type === "num") return typeof a.value === "number" && !isNaN(a.value);
+    if (a.type === "single") return a.value.length > 0;
+    if (a.type === "multi") return a.value.length > 0;
+    return false;
+  }
+
+  const blockedByRequired = !!(current && current.required && !currentHasAnswer());
+
   function next() {
-    if (current && current.required) {
-      const a = answers[current.id];
-      const ok =
-        a &&
-        ((a.type === "text" && a.value.trim().length > 0) ||
-          (a.type === "num" && typeof a.value === "number") ||
-          (a.type === "single" && a.value.length > 0) ||
-          (a.type === "multi" && a.value.length > 0));
-      if (!ok) {
-        setSubmitError("Esta pregunta es obligatoria");
-        return;
-      }
+    if (blockedByRequired) {
+      setSubmitError("Esta pregunta es obligatoria");
+      return;
     }
     setSubmitError(null);
     setDir("f");
@@ -314,7 +318,13 @@ export default function SurveyRunner({ survey, requireName }: Props) {
             ) : (
               <button
                 onClick={next}
-                className="group inline-flex h-11 items-center gap-2 rounded-full bg-orange-500 px-5 text-sm font-semibold text-white shadow-[0_10px_30px_-10px_rgba(249,115,22,0.6)] hover:bg-orange-500/90 active:scale-[0.97] transition"
+                disabled={blockedByRequired}
+                className={`group inline-flex h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold transition ${
+                  blockedByRequired
+                    ? "bg-white/10 text-white/40 cursor-not-allowed"
+                    : "bg-orange-500 text-white shadow-[0_10px_30px_-10px_rgba(249,115,22,0.6)] hover:bg-orange-500/90 active:scale-[0.97]"
+                }`}
+                title={blockedByRequired ? "Responde para continuar" : undefined}
               >
                 {step === 0 ? "Comenzar" : "Siguiente"}
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
@@ -479,6 +489,14 @@ function QuestionStage({
           />
         )}
 
+        {q.type === "times" && (
+          <TimesInput
+            options={(q.options ? JSON.parse(q.options) : ["Desayuno", "Comida", "Cena", "Colaciones"]) as string[]}
+            value={value?.type === "text" ? value.value : ""}
+            onChange={(v) => onChange({ type: "text", value: v })}
+          />
+        )}
+
         {q.type === "single_choice" && (
           <div className="flex flex-col gap-3">
             {options.map((opt) => {
@@ -640,6 +658,57 @@ function Done({ thanks, success }: { thanks: string; success: boolean }) {
       </h2>
       <p className="mt-6 text-lg text-white/70 max-w-md mx-auto leading-relaxed">
         {thanks}
+      </p>
+    </div>
+  );
+}
+
+function TimesInput({
+  options,
+  value,
+  onChange,
+}: {
+  options: string[];
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  // value is stored as JSON string: {"Desayuno":"08:00",...}
+  let parsed: Record<string, string> = {};
+  if (value) {
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      parsed = {};
+    }
+  }
+
+  function setOne(label: string, time: string) {
+    const next = { ...parsed, [label]: time };
+    // Limpia vacíos
+    for (const k of Object.keys(next)) {
+      if (!next[k]) delete next[k];
+    }
+    onChange(Object.keys(next).length > 0 ? JSON.stringify(next) : "");
+  }
+
+  return (
+    <div className="space-y-3">
+      {options.map((label) => (
+        <div
+          key={label}
+          className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 transition hover:border-white/20"
+        >
+          <span className="text-base font-medium text-white/85">{label}</span>
+          <input
+            type="time"
+            value={parsed[label] ?? ""}
+            onChange={(e) => setOne(label, e.target.value)}
+            className="rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-base text-white outline-none focus:border-orange-400 [color-scheme:dark] tabular-nums"
+          />
+        </div>
+      ))}
+      <p className="text-xs text-white/40 pt-1">
+        Deja en blanco los que no aplican
       </p>
     </div>
   );

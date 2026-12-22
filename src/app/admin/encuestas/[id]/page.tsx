@@ -25,6 +25,7 @@ const QUESTION_TYPES = [
   { v: "rating", l: "Rating (estrellas)" },
   { v: "nps", l: "NPS 0-10" },
   { v: "scale", l: "Escala 1-10" },
+  { v: "times", l: "Horarios (reloj por fila)" },
 ];
 
 interface Question {
@@ -328,7 +329,10 @@ function QuestionEditor({
   onRemove: () => void;
   onMove: (dir: -1 | 1) => void;
 }) {
-  const isChoice = q.type === "single_choice" || q.type === "multi_choice";
+  const isChoice =
+    q.type === "single_choice" ||
+    q.type === "multi_choice" ||
+    q.type === "times";
   const isScale = q.type === "scale" || q.type === "nps";
   const options: string[] = q.options ? JSON.parse(q.options) : [];
 
