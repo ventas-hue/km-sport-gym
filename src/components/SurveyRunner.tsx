@@ -305,8 +305,8 @@ export default function SurveyRunner({ survey, requireName }: Props) {
         </div>
       </main>
 
-      {/* Nav bar */}
-      {!done && step < totalSteps - 1 && (
+      {/* Nav bar: no en la portada (el Cover tiene su propio "Comenzar") */}
+      {!done && step > 0 && step < totalSteps - 1 && (
         <footer
           className="sticky bottom-0 bg-gradient-to-t from-black/80 via-black/60 to-transparent backdrop-blur-xl px-4 pt-3 sm:px-8"
           style={{
@@ -362,27 +362,47 @@ export default function SurveyRunner({ survey, requireName }: Props) {
 }
 
 function Cover({ survey, onStart }: { survey: Survey; onStart: () => void }) {
+  const words = survey.title.split(/\s+/);
+  const afterTitle = words.length + 1;
   return (
     <div className="text-center">
       {survey.coverEmoji && (
-        <div className="text-7xl sm:text-8xl mb-6 animate-float">
+        <div
+          className="text-7xl sm:text-8xl mb-6 animate-float q-word"
+          style={{ ["--i" as string]: 0 }}
+        >
           {survey.coverEmoji}
         </div>
       )}
-      <h1 className="text-[36px] leading-[1.05] sm:text-[56px] font-semibold tracking-tight">
-        {survey.title}
+      <h1 className="text-[36px] leading-[1.05] sm:text-[56px] font-semibold tracking-tight q-title">
+        {words.map((w, i) => (
+          <span
+            key={i}
+            className="q-word mr-[0.22em]"
+            style={{ ["--i" as string]: i + 1 }}
+          >
+            {w}
+          </span>
+        ))}
       </h1>
       {survey.description && (
-        <p className="mt-6 text-white/70 text-lg leading-relaxed max-w-md mx-auto">
+        <p
+          className="mt-6 text-white/70 text-lg leading-relaxed max-w-md mx-auto q-word"
+          style={{ ["--i" as string]: afterTitle }}
+        >
           {survey.description}
         </p>
       )}
-      <p className="mt-10 text-xs uppercase tracking-widest text-white/40">
+      <p
+        className="mt-10 text-xs uppercase tracking-widest text-white/40 q-word"
+        style={{ ["--i" as string]: afterTitle + 1 }}
+      >
         {survey.questions.length} preguntas · ~{Math.max(1, Math.round(survey.questions.length / 2))} min
       </p>
       <button
         onClick={onStart}
-        className="mt-10 inline-flex h-12 items-center gap-2 rounded-full bg-orange-500 px-7 text-[15px] font-semibold text-white shadow-[0_10px_30px_-10px_rgba(249,115,22,0.6)] hover:bg-orange-500/90 active:scale-[0.97] transition"
+        className="mt-10 inline-flex h-12 items-center gap-2 rounded-full bg-orange-500 px-7 text-[15px] font-semibold text-white shadow-[0_10px_30px_-10px_rgba(249,115,22,0.6)] hover:bg-orange-500/90 transition press-spring cascade-in"
+        style={{ ["--i" as string]: afterTitle + 2 }}
       >
         Comenzar
         <ArrowRight className="h-4 w-4" />
