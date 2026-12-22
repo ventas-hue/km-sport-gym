@@ -488,18 +488,71 @@ input::placeholder, textarea::placeholder {
   will-change: transform, opacity, filter;
 }
 .stage-enter-forward {
-  animation: stageInForward 0.55s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+  animation: stageInForward 0.65s cubic-bezier(0.22, 1.2, 0.36, 1) both;
 }
 .stage-enter-backward {
-  animation: stageInBackward 0.55s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+  animation: stageInBackward 0.65s cubic-bezier(0.22, 1.2, 0.36, 1) both;
 }
 @keyframes stageInForward {
-  from { opacity: 0; transform: translate3d(28px, 0, 0) scale(0.98); filter: blur(10px); }
+  from { opacity: 0; transform: translate3d(32px, 8px, 0) scale(0.96); filter: blur(12px); }
   to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
 }
 @keyframes stageInBackward {
-  from { opacity: 0; transform: translate3d(-28px, 0, 0) scale(0.98); filter: blur(10px); }
+  from { opacity: 0; transform: translate3d(-32px, 8px, 0) scale(0.96); filter: blur(12px); }
   to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+}
+
+/* Word-by-word reveal for the question title */
+.q-title { display: block; }
+.q-word {
+  display: inline-block;
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  filter: blur(8px);
+  animation: wordUp 0.65s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+  animation-delay: calc(60ms + var(--i, 0) * 40ms);
+  will-change: transform, opacity, filter;
+}
+@keyframes wordUp {
+  0%   { opacity: 0; transform: translate3d(0, 22px, 0); filter: blur(8px); }
+  60%  { opacity: 1; filter: blur(0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
+}
+
+/* Staggered cascade for choices, scales, time rows, name fields */
+.cascade-in {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0) scale(0.985);
+  animation: cascadeIn 0.55s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+  animation-delay: calc(260ms + var(--i, 0) * 55ms);
+  will-change: transform, opacity;
+}
+@keyframes cascadeIn {
+  from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.985); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* Soft shimmer on the active choice when freshly selected */
+@keyframes softGlow {
+  0%   { box-shadow: 0 20px 50px -20px rgba(249,115,22,0.5), inset 0 1px 0 rgba(255,255,255,0.08); }
+  50%  { box-shadow: 0 25px 60px -18px rgba(249,115,22,0.75), inset 0 1px 0 rgba(255,255,255,0.14); }
+  100% { box-shadow: 0 20px 50px -20px rgba(249,115,22,0.5), inset 0 1px 0 rgba(255,255,255,0.08); }
+}
+
+/* Soft shadow + spring on buttons and interactive primitives */
+.press-spring {
+  transition: transform 0.4s cubic-bezier(0.22, 1.4, 0.36, 1), box-shadow 0.35s ease;
+}
+.press-spring:active { transform: scale(0.96); }
+
+@media (prefers-reduced-motion: reduce) {
+  .q-word,
+  .cascade-in {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+  }
 }
 
 /* Choice card with hover lift + check animation */
@@ -533,6 +586,7 @@ input::placeholder, textarea::placeholder {
   background: linear-gradient(180deg, rgba(249,115,22,0.18), rgba(249,115,22,0.08));
   border-color: rgba(249,115,22,0.55);
   box-shadow: 0 20px 50px -20px rgba(249,115,22,0.5), inset 0 1px 0 rgba(255,255,255,0.08);
+  animation: softGlow 1.6s ease-out 0.05s both;
 }
 .choice-dot {
   flex-shrink: 0;

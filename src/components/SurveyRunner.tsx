@@ -194,6 +194,17 @@ export default function SurveyRunner({ survey, requireName }: Props) {
   function updateAnswer(q: Question, v: AnswerValue) {
     setAnswers((prev) => ({ ...prev, [q.id]: v }));
     setSubmitError(null);
+    // Haptic sutil al tocar opción discreta (choice, rating, scale) en
+    // dispositivos con vibrate(). iOS ignora, Android vibra 8ms.
+    try {
+      if (
+        typeof navigator !== "undefined" &&
+        "vibrate" in navigator &&
+        (v.type === "single" || v.type === "multi" || v.type === "num")
+      ) {
+        navigator.vibrate(8);
+      }
+    } catch {}
   }
 
   if (alreadyAnswered) {
@@ -397,15 +408,35 @@ function QuestionStage({
 
   return (
     <div>
-      <p className="text-[11px] font-medium uppercase tracking-widest text-orange-400">
+      <p className="text-[11px] font-medium uppercase tracking-widest text-orange-400 q-word" style={{ ["--i" as string]: 0 }}>
         Pregunta {index} de {total}
       </p>
-      <h2 className="mt-3 text-[26px] sm:text-[36px] font-semibold leading-tight tracking-tight">
-        {q.question}
-        {q.required && <span className="text-orange-400"> *</span>}
+      <h2 className="mt-3 text-[26px] sm:text-[36px] font-semibold leading-tight tracking-tight q-title">
+        {q.question.split(/\s+/).map((w, i) => (
+          <span
+            key={i}
+            className="q-word mr-[0.28em]"
+            style={{ ["--i" as string]: i + 1 }}
+          >
+            {w}
+          </span>
+        ))}
+        {q.required && (
+          <span
+            className="q-word text-orange-400"
+            style={{ ["--i" as string]: q.question.split(/\s+/).length + 1 }}
+          >
+            *
+          </span>
+        )}
       </h2>
       {q.helpText && (
-        <p className="mt-3 text-white/60 leading-relaxed">{q.helpText}</p>
+        <p
+          className="mt-3 text-white/60 leading-relaxed q-word"
+          style={{ ["--i" as string]: q.question.split(/\s+/).length + 2 }}
+        >
+          {q.helpText}
+        </p>
       )}
 
       <div className="mt-8">
@@ -507,14 +538,15 @@ function QuestionStage({
 
         {q.type === "single_choice" && (
           <div className="flex flex-col gap-3">
-            {options.map((opt) => {
+            {options.map((opt, i) => {
               const selected = value?.type === "single" && value.value === opt;
               return (
                 <button
                   key={opt}
                   type="button"
                   data-selected={selected}
-                  className="choice"
+                  className="choice cascade-in press-spring"
+                  style={{ ["--i" as string]: i }}
                   onClick={() => onChange({ type: "single", value: opt })}
                 >
                   <span className="choice-dot" />
@@ -527,7 +559,7 @@ function QuestionStage({
 
         {q.type === "multi_choice" && (
           <div className="flex flex-col gap-3">
-            {options.map((opt) => {
+            {options.map((opt, i) => {
               const current = value?.type === "multi" ? value.value : [];
               const selected = current.includes(opt);
               return (
@@ -535,7 +567,8 @@ function QuestionStage({
                   key={opt}
                   type="button"
                   data-selected={selected}
-                  className="choice"
+                  className="choice cascade-in press-spring"
+                  style={{ ["--i" as string]: i }}
                   onClick={() => {
                     const next = selected
                       ? current.filter((v) => v !== opt)
@@ -568,7 +601,8 @@ function QuestionStage({
                   key={n}
                   type="button"
                   data-on={on}
-                  className="star"
+                  className="star cascade-in press-spring"
+                  style={{ ["--i" as string]: i }}
                   onClick={() => onChange({ type: "num", value: n })}
                   aria-label={`${n} estrellas`}
                 >
@@ -592,7 +626,8 @@ function QuestionStage({
                     key={n}
                     type="button"
                     data-on={on}
-                    className="scale-pill"
+                    className="scale-pill cascade-in press-spring"
+                    style={{ ["--i" as string]: i }}
                     onClick={() => onChange({ type: "num", value: n })}
                   >
                     {n}
@@ -701,10 +736,11 @@ function TimesInput({
 
   return (
     <div className="space-y-2.5">
-      {options.map((label) => (
+      {options.map((label, i) => (
         <div
           key={label}
-          className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 transition hover:border-white/20"
+          className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 transition hover:border-white/20 cascade-in"
+          style={{ ["--i" as string]: i }}
         >
           <span className="text-sm sm:text-base font-medium text-white/85 flex-1 min-w-0 truncate">
             {label}
