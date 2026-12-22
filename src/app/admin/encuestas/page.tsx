@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
-import { Plus, BarChart3, ExternalLink, Trash2, Clipboard, Check } from "lucide-react";
+import { Plus, BarChart3, ExternalLink, Trash2, Clipboard, Check, Pencil } from "lucide-react";
 
 interface SurveyRow {
   id: string;
@@ -144,46 +144,52 @@ export default function SurveysAdminPage() {
                 </span>
               </div>
 
-              <div className="mt-5 flex items-center gap-2">
-                <Link
-                  href={`/admin/encuestas/${s.id}`}
-                  className="flex-1 inline-flex items-center justify-center gap-1 rounded-full bg-neutral-900 text-white px-3 py-2 text-xs font-semibold hover:bg-neutral-800 transition"
-                >
-                  Editar
-                </Link>
+              <div className="mt-5 grid grid-cols-2 gap-2">
                 <Link
                   href={`/admin/encuestas/${s.id}/resultados`}
-                  className="inline-flex items-center justify-center rounded-full border border-neutral-200 w-9 h-9 hover:bg-neutral-50 transition"
-                  aria-label="Resultados"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full bg-orange-500 text-white px-3 py-2 text-xs font-semibold hover:bg-orange-500/90 transition"
                 >
-                  <BarChart3 className="h-4 w-4" />
+                  <BarChart3 className="h-3.5 w-3.5" />
+                  Ver respuestas
                 </Link>
                 <button
                   onClick={() => copyLink(s.slug, s.id)}
-                  className="inline-flex items-center justify-center rounded-full border border-neutral-200 w-9 h-9 hover:bg-neutral-50 transition"
-                  aria-label="Copiar link"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full bg-neutral-900 text-white px-3 py-2 text-xs font-semibold hover:bg-neutral-800 transition"
                 >
                   {copiedId === s.id ? (
-                    <Check className="h-4 w-4 text-emerald-600" />
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      ¡Copiado!
+                    </>
                   ) : (
-                    <Clipboard className="h-4 w-4" />
+                    <>
+                      <Clipboard className="h-3.5 w-3.5" />
+                      Copiar link
+                    </>
                   )}
                 </button>
+                <Link
+                  href={`/admin/encuestas/${s.id}`}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 transition"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Editar preguntas
+                </Link>
                 <a
                   href={`/encuesta/${s.slug}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center rounded-full border border-neutral-200 w-9 h-9 hover:bg-neutral-50 transition"
-                  aria-label="Abrir"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 transition"
                 >
-                  <ExternalLink className="h-4 w-4" />
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Abrir encuesta
                 </a>
                 <button
                   onClick={() => remove(s.id)}
-                  className="inline-flex items-center justify-center rounded-full border border-neutral-200 w-9 h-9 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 transition"
-                  aria-label="Eliminar"
+                  className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-2 text-xs font-semibold text-neutral-500 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600 transition"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Eliminar encuesta
                 </button>
               </div>
             </div>
