@@ -412,11 +412,32 @@ input::placeholder, textarea::placeholder {
   position: relative;
   min-height: 100dvh;
   overflow: hidden;
-  background:
-    radial-gradient(1200px 600px at 10% -20%, rgba(249,115,22,0.18), transparent 60%),
-    radial-gradient(900px 500px at 110% 110%, rgba(255,210,100,0.10), transparent 60%),
-    #0b0b0d;
+  background: #0b0b0d;
 }
+.survey-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background-image: url("/karla-hero.jpg");
+  background-size: cover;
+  background-position: center 20%;
+  filter: blur(42px) brightness(0.32) saturate(1.15);
+  transform: scale(1.18);
+  z-index: 0;
+  pointer-events: none;
+}
+.survey-shell::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(1200px 600px at 10% -20%, rgba(249,115,22,0.22), transparent 60%),
+    radial-gradient(900px 500px at 110% 110%, rgba(255,210,100,0.14), transparent 60%),
+    linear-gradient(180deg, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.55) 100%);
+  z-index: 0;
+  pointer-events: none;
+}
+.survey-shell > * { position: relative; z-index: 1; }
 
 /* Tab bar morphing pill */
 .tabbar {
@@ -502,33 +523,33 @@ input::placeholder, textarea::placeholder {
   to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
 }
 
-/* Word-by-word reveal for the question title */
+/* Word-by-word reveal for the question title — MÁS DRAMÁTICO */
 .q-title { display: block; }
 .q-word {
   display: inline-block;
   opacity: 0;
-  transform: translate3d(0, 22px, 0);
-  filter: blur(8px);
-  animation: wordUp 0.65s cubic-bezier(0.22, 1.2, 0.36, 1) both;
-  animation-delay: calc(60ms + var(--i, 0) * 40ms);
+  transform: translate3d(0, 40px, 0) scale(0.92);
+  filter: blur(14px);
+  animation: wordUp 0.85s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+  animation-delay: calc(100ms + var(--i, 0) * 70ms);
   will-change: transform, opacity, filter;
 }
 @keyframes wordUp {
-  0%   { opacity: 0; transform: translate3d(0, 22px, 0); filter: blur(8px); }
-  60%  { opacity: 1; filter: blur(0); }
-  100% { opacity: 1; transform: translate3d(0, 0, 0); filter: blur(0); }
+  0%   { opacity: 0; transform: translate3d(0, 40px, 0) scale(0.92); filter: blur(14px); }
+  55%  { opacity: 1; filter: blur(0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
 }
 
 /* Staggered cascade for choices, scales, time rows, name fields */
 .cascade-in {
   opacity: 0;
-  transform: translate3d(0, 14px, 0) scale(0.985);
-  animation: cascadeIn 0.55s cubic-bezier(0.22, 1.2, 0.36, 1) both;
-  animation-delay: calc(260ms + var(--i, 0) * 55ms);
+  transform: translate3d(0, 26px, 0) scale(0.96);
+  animation: cascadeIn 0.7s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+  animation-delay: calc(400ms + var(--i, 0) * 85ms);
   will-change: transform, opacity;
 }
 @keyframes cascadeIn {
-  from { opacity: 0; transform: translate3d(0, 14px, 0) scale(0.985); }
+  from { opacity: 0; transform: translate3d(0, 26px, 0) scale(0.96); }
   to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
 
