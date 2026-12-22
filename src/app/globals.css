@@ -402,3 +402,210 @@ input::placeholder, textarea::placeholder {
 *:focus-visible {
   outline: none;
 }
+
+/* ============================================================
+   SURVEY — morphing tab-bar + slide/fade stage transitions
+   (estilo @ui_motion_prompts)
+   ============================================================ */
+
+.survey-shell {
+  position: relative;
+  min-height: 100dvh;
+  overflow: hidden;
+  background:
+    radial-gradient(1200px 600px at 10% -20%, rgba(249,115,22,0.18), transparent 60%),
+    radial-gradient(900px 500px at 110% 110%, rgba(255,210,100,0.10), transparent 60%),
+    #0b0b0d;
+}
+
+/* Tab bar morphing pill */
+.tabbar {
+  position: relative;
+  display: inline-flex;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.08);
+  backdrop-filter: blur(20px) saturate(140%);
+  -webkit-backdrop-filter: blur(20px) saturate(140%);
+  isolation: isolate;
+}
+.tabbar::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: var(--pill-w, 80px);
+  transform: translateX(var(--pill-x, 0px));
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f97316, #ea580c);
+  box-shadow: 0 10px 30px -10px rgba(249,115,22,0.7), inset 0 1px 0 rgba(255,255,255,0.3);
+  z-index: 0;
+  transition:
+    transform 0.55s cubic-bezier(0.22, 1.2, 0.36, 1),
+    width 0.55s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+.tab-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255,255,255,0.6);
+  border-radius: 999px;
+  white-space: nowrap;
+  transition: color 0.3s ease, transform 0.3s cubic-bezier(0.16,1,0.3,1);
+  user-select: none;
+  cursor: pointer;
+}
+.tab-btn[data-active="true"] { color: #fff; }
+.tab-btn[data-active="true"] .tab-icon { transform: scale(1.15); }
+.tab-icon {
+  display: inline-flex;
+  transition: transform 0.4s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+
+/* Progress bar at top */
+.survey-progress {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #f97316, #fbbf24);
+  transform-origin: left center;
+  transform: scaleX(var(--p, 0));
+  transition: transform 0.6s cubic-bezier(0.22, 1.2, 0.36, 1);
+  z-index: 60;
+  box-shadow: 0 0 16px rgba(249,115,22,0.6);
+}
+
+/* Stage transitions: current question slides-in/out with blur + scale */
+.stage {
+  position: relative;
+  will-change: transform, opacity, filter;
+}
+.stage-enter-forward {
+  animation: stageInForward 0.55s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+.stage-enter-backward {
+  animation: stageInBackward 0.55s cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+@keyframes stageInForward {
+  from { opacity: 0; transform: translate3d(28px, 0, 0) scale(0.98); filter: blur(10px); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+}
+@keyframes stageInBackward {
+  from { opacity: 0; transform: translate3d(-28px, 0, 0) scale(0.98); filter: blur(10px); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); filter: blur(0); }
+}
+
+/* Choice card with hover lift + check animation */
+.choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: 20px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(255,255,255,0.03);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition:
+    transform 0.35s cubic-bezier(0.22, 1.2, 0.36, 1),
+    background 0.3s ease,
+    border-color 0.3s ease,
+    box-shadow 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.choice:hover {
+  background: rgba(255,255,255,0.055);
+  border-color: rgba(255,255,255,0.18);
+  transform: translateY(-2px);
+}
+.choice[data-selected="true"] {
+  background: linear-gradient(180deg, rgba(249,115,22,0.18), rgba(249,115,22,0.08));
+  border-color: rgba(249,115,22,0.55);
+  box-shadow: 0 20px 50px -20px rgba(249,115,22,0.5), inset 0 1px 0 rgba(255,255,255,0.08);
+}
+.choice-dot {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255,255,255,0.3);
+  position: relative;
+  transition: all 0.35s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+.choice[data-selected="true"] .choice-dot {
+  background: #f97316;
+  border-color: #f97316;
+  transform: scale(1.08);
+}
+.choice-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #fff;
+  opacity: 0;
+  transform: scale(0.4);
+  transition: all 0.35s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+.choice[data-selected="true"] .choice-dot::after {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* Rating stars (animated) */
+.star-row { display: inline-flex; gap: 6px; }
+.star {
+  cursor: pointer;
+  color: rgba(255,255,255,0.25);
+  transition: transform 0.35s cubic-bezier(0.22, 1.2, 0.36, 1), color 0.3s ease;
+}
+.star[data-on="true"] { color: #fbbf24; transform: scale(1.15); }
+.star:hover { transform: scale(1.25); }
+
+/* NPS / Scale pills */
+.scale-row { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.scale-pill {
+  width: 44px; height: 44px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 14px;
+  border: 1px solid rgba(255,255,255,0.1);
+  background: rgba(255,255,255,0.03);
+  color: #fff; font-weight: 600; font-size: 14px;
+  cursor: pointer;
+  transition: all 0.35s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+.scale-pill:hover { background: rgba(255,255,255,0.06); transform: translateY(-2px); }
+.scale-pill[data-on="true"] {
+  background: linear-gradient(180deg, #f97316, #ea580c);
+  border-color: transparent;
+  color: #fff;
+  transform: scale(1.08);
+  box-shadow: 0 10px 25px -8px rgba(249,115,22,0.65);
+}
+
+/* Confetti on finish */
+.confetti { position: fixed; top: -10px; left: var(--x, 50%); width: 10px; height: 14px; border-radius: 3px; background: var(--c, #f97316); animation: fall var(--d, 2.2s) var(--delay, 0s) linear forwards; opacity: 0.95; pointer-events: none; z-index: 70; }
+@keyframes fall {
+  0%   { transform: translate3d(0,-20px,0) rotate(0deg); }
+  100% { transform: translate3d(var(--dx, 0px), 110vh, 0) rotate(var(--r, 720deg)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tabbar::before { transition: none; }
+  .stage-enter-forward, .stage-enter-backward { animation: none; }
+  .survey-progress { transition: none; }
+}

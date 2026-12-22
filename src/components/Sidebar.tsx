@@ -23,6 +23,7 @@ import {
   MessageCircle,
   Newspaper,
   Link2,
+  ClipboardList,
   type LucideIcon,
 } from "lucide-react";
 import { useState } from "react";
@@ -38,6 +39,7 @@ const adminNav: NavItem[] = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
   { href: "/admin/invites", label: "Invitaciones", icon: Link2 },
   { href: "/admin/posts", label: "Publicaciones", icon: Newspaper },
+  { href: "/admin/encuestas", label: "Encuestas", icon: ClipboardList },
   { href: "/admin/outreach", label: "A contactar hoy", icon: MessageCircle },
   { href: "/admin/attendance", label: "Asistencias", icon: ScanLine },
   { href: "/admin/clients", label: "Clientes", icon: Users },

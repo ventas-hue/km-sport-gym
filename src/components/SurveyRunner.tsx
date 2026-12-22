@@ -1,0 +1,591 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Check, Star, Send } from "lucide-react";
+
+interface Question {
+  id: string;
+  type: string; // short_text | long_text | single_choice | multi_choice | rating | nps | scale
+  question: string;
+  helpText: string | null;
+  required: boolean;
+  options: string | null; // JSON array
+  minValue: number | null;
+  maxValue: number | null;
+  minLabel: string | null;
+  maxLabel: string | null;
+}
+
+interface Survey {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  coverEmoji: string | null;
+  thanksMessage: string | null;
+  questions: Question[];
+}
+
+type AnswerValue =
+  | { type: "text"; value: string }
+  | { type: "num"; value: number }
+  | { type: "single"; value: string }
+  | { type: "multi"; value: string[] };
+
+interface Props {
+  survey: Survey;
+  requireName: boolean; // when survey is anonymous, ask for optional name
+}
+
+export default function SurveyRunner({ survey, requireName }: Props) {
+  // Steps: 0 = cover, 1..N = questions, N+1 = optional name, N+2 = done
+  const totalQuestions = survey.questions.length;
+  const nameStepIndex = requireName ? totalQuestions + 1 : -1;
+  const totalSteps = totalQuestions + (requireName ? 2 : 1) + 1; // +1 cover, +1 done
+  const [alreadyAnswered, setAlreadyAnswered] = useState(false);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(`survey_done_${survey.slug}`)) {
+        setAlreadyAnswered(true);
+      }
+    } catch {}
+  }, [survey.slug]);
+  const [step, setStep] = useState(0);
+  const [dir, setDir] = useState<"f" | "b">("f");
+  const [answers, setAnswers] = useState<Record<string, AnswerValue>>({});
+  const [clientName, setClientName] = useState("");
+  const [clientPhone, setClientPhone] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  // Tabbar morph: group questions into visible tabs (max 5 for UI). Here
+  // we use 3 virtual phases: Intro · Preguntas · Enviar.
+  const phases = useMemo(() => {
+    return [
+      { key: "intro", label: "Intro", test: () => step === 0 },
+      {
+        key: "preguntas",
+        label: "Preguntas",
+        test: () => step > 0 && step <= totalQuestions,
+      },
+      {
+        key: "enviar",
+        label: "Enviar",
+        test: () =>
+          step > totalQuestions && step < totalSteps - 1,
+      },
+    ];
+  }, [step, totalQuestions, totalSteps]);
+  const activePhase = phases.findIndex((p) => p.test());
+
+  const tabBarRef = useRef<HTMLDivElement>(null);
+
+  // Position the morphing pill under the active tab
+  useEffect(() => {
+    const el = tabBarRef.current;
+    if (!el) return;
+    const btns = el.querySelectorAll<HTMLButtonElement>("[data-tab]");
+    const active = btns[Math.max(0, activePhase)];
+    if (!active) return;
+    const barRect = el.getBoundingClientRect();
+    const rect = active.getBoundingClientRect();
+    el.style.setProperty("--pill-x", `${rect.left - barRect.left - 4}px`);
+    el.style.setProperty("--pill-w", `${rect.width}px`);
+  }, [activePhase, step]);
+
+  const progress = done ? 1 : step / Math.max(1, totalSteps - 1);
+
+  function setProgressVar() {
+    document.documentElement.style.setProperty("--p", String(progress));
+  }
+  useEffect(setProgressVar, [progress]);
+
+  const current =
+    step > 0 && step <= totalQuestions ? survey.questions[step - 1] : null;
+
+  function next() {
+    if (current && current.required) {
+      const a = answers[current.id];
+      const ok =
+        a &&
+        ((a.type === "text" && a.value.trim().length > 0) ||
+          (a.type === "num" && typeof a.value === "number") ||
+          (a.type === "single" && a.value.length > 0) ||
+          (a.type === "multi" && a.value.length > 0));
+      if (!ok) {
+        setSubmitError("Esta pregunta es obligatoria");
+        return;
+      }
+    }
+    setSubmitError(null);
+    setDir("f");
+    setStep((s) => Math.min(s + 1, totalSteps - 1));
+  }
+  function prev() {
+    setSubmitError(null);
+    setDir("b");
+    setStep((s) => Math.max(0, s - 1));
+  }
+
+  async function submit() {
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      const payload = {
+        clientName: clientName.trim() || null,
+        clientPhone: clientPhone.trim() || null,
+        answers: survey.questions.map((q) => {
+          const a = answers[q.id];
+          if (!a) return { questionId: q.id };
+          if (a.type === "text") return { questionId: q.id, valueText: a.value };
+          if (a.type === "num") return { questionId: q.id, valueNum: a.value };
+          if (a.type === "single")
+            return { questionId: q.id, valueText: a.value };
+          return { questionId: q.id, valueJson: a.value };
+        }),
+      };
+      const res = await fetch(`/api/encuestas/${survey.slug}/respuestas`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.status === 409) {
+        setSubmitError(
+          "Ya respondiste esta encuesta antes. Solo se puede contestar una vez."
+        );
+        return;
+      }
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data?.error ?? "error");
+      }
+      // Marca localmente para evitar re-envíos accidentales
+      try {
+        localStorage.setItem(`survey_done_${survey.slug}`, String(Date.now()));
+      } catch {}
+      setDone(true);
+      setStep(totalSteps - 1);
+      launchConfetti();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "error";
+      setSubmitError(
+        msg === "missing_required"
+          ? "Faltan preguntas obligatorias"
+          : "No pudimos enviar. Intenta de nuevo."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function updateAnswer(q: Question, v: AnswerValue) {
+    setAnswers((prev) => ({ ...prev, [q.id]: v }));
+    setSubmitError(null);
+  }
+
+  if (alreadyAnswered) {
+    return (
+      <div className="survey-shell text-white grid place-items-center p-8">
+        <div className="max-w-md text-center">
+          <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500/15 ring-1 ring-emerald-500/40">
+            <Check className="h-10 w-10 text-emerald-400" strokeWidth={2.5} />
+          </div>
+          <h2 className="text-[32px] sm:text-[42px] font-semibold tracking-tight">
+            Ya respondiste
+          </h2>
+          <p className="mt-5 text-white/70 leading-relaxed">
+            Esta encuesta ya fue contestada desde este dispositivo. Si crees que es un error, contacta al coach.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="survey-shell text-white">
+      <div className="survey-progress" />
+
+      {/* Top bar: title + morphing tab bar */}
+      <header className="px-5 pt-6 sm:px-8 sm:pt-10">
+        <div className="mx-auto flex max-w-xl items-center justify-between gap-4">
+          <div className="min-w-0">
+            <p className="truncate text-[11px] font-medium uppercase tracking-widest text-white/50">
+              LM Sport Gym
+            </p>
+            <h1 className="truncate text-sm font-semibold">{survey.title}</h1>
+          </div>
+          <div className="tabbar" ref={tabBarRef}>
+            {phases.map((p, i) => (
+              <button
+                key={p.key}
+                data-tab={p.key}
+                data-active={i === activePhase}
+                className="tab-btn"
+                onClick={() => {
+                  if (p.key === "intro") {
+                    setDir("b");
+                    setStep(0);
+                  } else if (p.key === "preguntas" && totalQuestions > 0) {
+                    setDir(step > totalQuestions ? "b" : "f");
+                    setStep(Math.min(1, totalQuestions));
+                  } else if (p.key === "enviar") {
+                    const target = nameStepIndex > 0 ? nameStepIndex : totalSteps - 2;
+                    setDir("f");
+                    setStep(target);
+                  }
+                }}
+                type="button"
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </header>
+
+      {/* Stage */}
+      <main className="relative mx-auto flex min-h-[calc(100dvh-220px)] max-w-xl flex-col justify-center px-5 py-10 sm:px-8">
+        <div
+          key={step}
+          className={`stage ${dir === "f" ? "stage-enter-forward" : "stage-enter-backward"}`}
+        >
+          {step === 0 && (
+            <Cover survey={survey} onStart={next} />
+          )}
+
+          {current && (
+            <QuestionStage
+              q={current}
+              value={answers[current.id]}
+              onChange={(v) => updateAnswer(current, v)}
+              index={step}
+              total={totalQuestions}
+            />
+          )}
+
+          {step === nameStepIndex && (
+            <NameStage
+              name={clientName}
+              phone={clientPhone}
+              setName={setClientName}
+              setPhone={setClientPhone}
+            />
+          )}
+
+          {step === totalSteps - 1 && (
+            <Done
+              thanks={survey.thanksMessage ?? "¡Gracias por tu tiempo!"}
+              success={done}
+            />
+          )}
+        </div>
+      </main>
+
+      {/* Nav bar */}
+      {!done && step < totalSteps - 1 && (
+        <footer className="sticky bottom-0 px-5 pb-6 pt-3 sm:px-8 sm:pb-8">
+          <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
+            {step > 0 ? (
+              <button
+                onClick={prev}
+                className="inline-flex h-11 items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] px-4 text-sm font-medium text-white/80 backdrop-blur-xl hover:bg-white/[0.08] active:scale-[0.97] transition"
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Atrás
+              </button>
+            ) : (
+              <span />
+            )}
+
+            {submitError && (
+              <span className="text-xs text-rose-300">{submitError}</span>
+            )}
+
+            {step === totalSteps - 2 ? (
+              <button
+                onClick={submit}
+                disabled={submitting}
+                className="group inline-flex h-11 items-center gap-2 rounded-full bg-orange-500 px-5 text-sm font-semibold text-white shadow-[0_10px_30px_-10px_rgba(249,115,22,0.6)] hover:bg-orange-500/90 active:scale-[0.97] transition disabled:opacity-60"
+              >
+                {submitting ? "Enviando…" : "Enviar"}
+                <Send className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              </button>
+            ) : (
+              <button
+                onClick={next}
+                className="group inline-flex h-11 items-center gap-2 rounded-full bg-orange-500 px-5 text-sm font-semibold text-white shadow-[0_10px_30px_-10px_rgba(249,115,22,0.6)] hover:bg-orange-500/90 active:scale-[0.97] transition"
+              >
+                {step === 0 ? "Comenzar" : "Siguiente"}
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              </button>
+            )}
+          </div>
+        </footer>
+      )}
+    </div>
+  );
+}
+
+function Cover({ survey, onStart }: { survey: Survey; onStart: () => void }) {
+  return (
+    <div className="text-center">
+      {survey.coverEmoji && (
+        <div className="text-7xl sm:text-8xl mb-6 animate-float">
+          {survey.coverEmoji}
+        </div>
+      )}
+      <h1 className="text-[36px] leading-[1.05] sm:text-[56px] font-semibold tracking-tight">
+        {survey.title}
+      </h1>
+      {survey.description && (
+        <p className="mt-6 text-white/70 text-lg leading-relaxed max-w-md mx-auto">
+          {survey.description}
+        </p>
+      )}
+      <p className="mt-10 text-xs uppercase tracking-widest text-white/40">
+        {survey.questions.length} preguntas · ~{Math.max(1, Math.round(survey.questions.length / 2))} min
+      </p>
+      <button
+        onClick={onStart}
+        className="mt-10 inline-flex h-12 items-center gap-2 rounded-full bg-orange-500 px-7 text-[15px] font-semibold text-white shadow-[0_10px_30px_-10px_rgba(249,115,22,0.6)] hover:bg-orange-500/90 active:scale-[0.97] transition"
+      >
+        Comenzar
+        <ArrowRight className="h-4 w-4" />
+      </button>
+    </div>
+  );
+}
+
+function QuestionStage({
+  q,
+  value,
+  onChange,
+  index,
+  total,
+}: {
+  q: Question;
+  value: AnswerValue | undefined;
+  onChange: (v: AnswerValue) => void;
+  index: number;
+  total: number;
+}) {
+  const options: string[] = q.options ? JSON.parse(q.options) : [];
+
+  return (
+    <div>
+      <p className="text-[11px] font-medium uppercase tracking-widest text-orange-400">
+        Pregunta {index} de {total}
+      </p>
+      <h2 className="mt-3 text-[26px] sm:text-[36px] font-semibold leading-tight tracking-tight">
+        {q.question}
+        {q.required && <span className="text-orange-400"> *</span>}
+      </h2>
+      {q.helpText && (
+        <p className="mt-3 text-white/60 leading-relaxed">{q.helpText}</p>
+      )}
+
+      <div className="mt-8">
+        {q.type === "short_text" && (
+          <input
+            autoFocus
+            type="text"
+            value={value?.type === "text" ? value.value : ""}
+            onChange={(e) => onChange({ type: "text", value: e.target.value })}
+            placeholder="Tu respuesta…"
+            className="w-full bg-transparent border-0 border-b-2 border-white/20 focus:border-orange-400 py-3 text-xl sm:text-2xl placeholder:text-white/30 outline-none transition-colors"
+          />
+        )}
+
+        {q.type === "long_text" && (
+          <textarea
+            autoFocus
+            rows={4}
+            value={value?.type === "text" ? value.value : ""}
+            onChange={(e) => onChange({ type: "text", value: e.target.value })}
+            placeholder="Escribe aquí…"
+            className="w-full rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3 text-base placeholder:text-white/30 outline-none focus:border-orange-400 transition"
+          />
+        )}
+
+        {q.type === "single_choice" && (
+          <div className="flex flex-col gap-3">
+            {options.map((opt) => {
+              const selected = value?.type === "single" && value.value === opt;
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  data-selected={selected}
+                  className="choice"
+                  onClick={() => onChange({ type: "single", value: opt })}
+                >
+                  <span className="choice-dot" />
+                  <span>{opt}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {q.type === "multi_choice" && (
+          <div className="flex flex-col gap-3">
+            {options.map((opt) => {
+              const current = value?.type === "multi" ? value.value : [];
+              const selected = current.includes(opt);
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  data-selected={selected}
+                  className="choice"
+                  onClick={() => {
+                    const next = selected
+                      ? current.filter((v) => v !== opt)
+                      : [...current, opt];
+                    onChange({ type: "multi", value: next });
+                  }}
+                >
+                  <span className="choice-dot">
+                    {selected && (
+                      <Check
+                        className="absolute inset-0 m-auto h-3 w-3 text-white"
+                        strokeWidth={3}
+                      />
+                    )}
+                  </span>
+                  <span>{opt}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {q.type === "rating" && (
+          <div className="star-row">
+            {Array.from({ length: q.maxValue ?? 5 }).map((_, i) => {
+              const n = i + 1;
+              const on = value?.type === "num" && value.value >= n;
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  data-on={on}
+                  className="star"
+                  onClick={() => onChange({ type: "num", value: n })}
+                  aria-label={`${n} estrellas`}
+                >
+                  <Star className="h-10 w-10 fill-current" />
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {(q.type === "nps" || q.type === "scale") && (
+          <div>
+            <div className="scale-row">
+              {Array.from({
+                length: (q.maxValue ?? (q.type === "nps" ? 10 : 10)) - (q.minValue ?? (q.type === "nps" ? 0 : 1)) + 1,
+              }).map((_, i) => {
+                const n = (q.minValue ?? (q.type === "nps" ? 0 : 1)) + i;
+                const on = value?.type === "num" && value.value === n;
+                return (
+                  <button
+                    key={n}
+                    type="button"
+                    data-on={on}
+                    className="scale-pill"
+                    onClick={() => onChange({ type: "num", value: n })}
+                  >
+                    {n}
+                  </button>
+                );
+              })}
+            </div>
+            {(q.minLabel || q.maxLabel) && (
+              <div className="mt-3 flex justify-between text-xs text-white/50">
+                <span>{q.minLabel}</span>
+                <span>{q.maxLabel}</span>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function NameStage({
+  name,
+  phone,
+  setName,
+  setPhone,
+}: {
+  name: string;
+  phone: string;
+  setName: (v: string) => void;
+  setPhone: (v: string) => void;
+}) {
+  return (
+    <div>
+      <p className="text-[11px] font-medium uppercase tracking-widest text-orange-400">
+        Último paso
+      </p>
+      <h2 className="mt-3 text-[26px] sm:text-[36px] font-semibold leading-tight tracking-tight">
+        ¿Nos dejas tus datos? <span className="text-white/40 text-base">(opcional)</span>
+      </h2>
+      <p className="mt-3 text-white/60">
+        Para poder contactarte si tu respuesta nos sorprende.
+      </p>
+      <div className="mt-8 space-y-4">
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          placeholder="Nombre"
+          className="w-full rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3 text-base placeholder:text-white/30 outline-none focus:border-orange-400 transition"
+        />
+        <input
+          type="tel"
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          placeholder="WhatsApp (ej. 786 139 4708)"
+          className="w-full rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3 text-base placeholder:text-white/30 outline-none focus:border-orange-400 transition"
+        />
+      </div>
+    </div>
+  );
+}
+
+function Done({ thanks, success }: { thanks: string; success: boolean }) {
+  return (
+    <div className="text-center">
+      <div className="mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-orange-500/15 ring-1 ring-orange-500/40">
+        <Check className="h-10 w-10 text-orange-400" strokeWidth={2.5} />
+      </div>
+      <h2 className="text-[36px] sm:text-[48px] font-semibold tracking-tight">
+        {success ? "¡Listo!" : "Casi listo"}
+      </h2>
+      <p className="mt-6 text-lg text-white/70 max-w-md mx-auto leading-relaxed">
+        {thanks}
+      </p>
+    </div>
+  );
+}
+
+function launchConfetti() {
+  const colors = ["#f97316", "#fbbf24", "#f43f5e", "#38bdf8", "#a78bfa"];
+  for (let i = 0; i < 60; i++) {
+    const el = document.createElement("div");
+    el.className = "confetti";
+    el.style.setProperty("--x", `${Math.random() * 100}%`);
+    el.style.setProperty("--dx", `${(Math.random() - 0.5) * 240}px`);
+    el.style.setProperty("--r", `${Math.random() * 1200 - 600}deg`);
+    el.style.setProperty("--d", `${1.6 + Math.random() * 1.6}s`);
+    el.style.setProperty("--delay", `${Math.random() * 0.4}s`);
+    el.style.setProperty("--c", colors[i % colors.length]);
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 4200);
+  }
+}

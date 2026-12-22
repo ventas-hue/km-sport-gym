@@ -703,3 +703,75 @@ model ClientInvite {
   @@index([clientId])
   @@index([email])
 }
+
+// ============================================================
+// SURVEYS / ENCUESTAS
+// ============================================================
+
+model Survey {
+  id            String             @id @default(cuid())
+  slug          String             @unique
+  title         String
+  description   String?
+  coverEmoji    String?            // emoji opcional para portada
+  isActive      Boolean            @default(true)
+  requiresLogin Boolean            @default(false) // si true, solo clientes logueados
+  createdBy     String             // userId
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  closesAt      DateTime?
+  thanksMessage String?            // mensaje al terminar
+  questions     SurveyQuestion[]
+  responses     SurveyResponse[]
+
+  @@index([isActive, createdAt])
+}
+
+model SurveyQuestion {
+  id         String           @id @default(cuid())
+  surveyId   String
+  order      Int              @default(0)
+  type       String           // short_text | long_text | single_choice | multi_choice | rating | nps | scale
+  question   String
+  helpText   String?
+  required   Boolean          @default(false)
+  options    String?          // JSON array de opciones para choice
+  minValue   Int?             // para scale / rating
+  maxValue   Int?             // para scale / rating
+  minLabel   String?          // para scale (ej "Nada")
+  maxLabel   String?          // para scale (ej "Mucho")
+  survey     Survey           @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  answers    SurveyAnswer[]
+
+  @@index([surveyId, order])
+}
+
+model SurveyResponse {
+  id          String         @id @default(cuid())
+  surveyId    String
+  clientId    String?        // null si es anónimo
+  clientName  String?        // para anónimos que dan nombre
+  clientPhone String?
+  submittedAt DateTime       @default(now())
+  completedAt DateTime?      // null si solo empezó
+  ipHash      String?        // anti-duplicados
+  userAgent   String?
+  survey      Survey         @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  answers     SurveyAnswer[]
+
+  @@index([surveyId, submittedAt])
+}
+
+model SurveyAnswer {
+  id         String         @id @default(cuid())
+  responseId String
+  questionId String
+  valueText  String?        // para texto
+  valueNum   Int?           // para rating/nps/scale
+  valueJson  String?        // para multi_choice (JSON array)
+  response   SurveyResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  question   SurveyQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([responseId])
+  @@index([questionId])
+}
