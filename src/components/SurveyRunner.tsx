@@ -392,7 +392,78 @@ function QuestionStage({
             type="text"
             value={value?.type === "text" ? value.value : ""}
             onChange={(e) => onChange({ type: "text", value: e.target.value })}
-            placeholder="Tu respuesta…"
+            placeholder={smartPlaceholder(q.question, "Tu respuesta…")}
+            className="w-full bg-transparent border-0 border-b-2 border-white/20 focus:border-orange-400 py-3 text-xl sm:text-2xl placeholder:text-white/30 outline-none transition-colors"
+          />
+        )}
+
+        {q.type === "date" && (
+          <div>
+            <input
+              autoFocus
+              type="date"
+              value={value?.type === "text" ? value.value : ""}
+              onChange={(e) => onChange({ type: "text", value: e.target.value })}
+              max={new Date().toISOString().slice(0, 10)}
+              className="w-full bg-transparent border-0 border-b-2 border-white/20 focus:border-orange-400 py-3 text-xl sm:text-2xl placeholder:text-white/30 outline-none transition-colors [color-scheme:dark]"
+            />
+            {(() => {
+              const isBirth = /nacimiento|nac[ií]|birth/i.test(q.question);
+              if (!isBirth || !(value?.type === "text" && value.value)) return null;
+              const age = yearsBetween(value.value, new Date());
+              if (age === null) return null;
+              return (
+                <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-orange-400/40 bg-orange-500/10 px-4 py-2 text-base text-white">
+                  🎂 Tienes <strong className="text-orange-300">{age} años</strong>
+                </div>
+              );
+            })()}
+          </div>
+        )}
+
+        {q.type === "email" && (
+          <EmailInput
+            value={value?.type === "text" ? value.value : ""}
+            onChange={(v) => onChange({ type: "text", value: v })}
+          />
+        )}
+
+        {q.type === "tel" && (
+          <input
+            autoFocus
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            value={value?.type === "text" ? value.value : ""}
+            onChange={(e) => onChange({ type: "text", value: e.target.value })}
+            placeholder={smartPlaceholder(q.question, "786 139 4708")}
+            className="w-full bg-transparent border-0 border-b-2 border-white/20 focus:border-orange-400 py-3 text-xl sm:text-2xl placeholder:text-white/30 outline-none transition-colors"
+          />
+        )}
+
+        {q.type === "number" && (
+          <input
+            autoFocus
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={120}
+            value={
+              value?.type === "num"
+                ? value.value
+                : value?.type === "text"
+                  ? value.value
+                  : ""
+            }
+            onChange={(e) => {
+              const n = Number(e.target.value);
+              onChange(
+                Number.isFinite(n) && e.target.value !== ""
+                  ? { type: "num", value: n }
+                  : { type: "text", value: "" }
+              );
+            }}
+            placeholder="0"
             className="w-full bg-transparent border-0 border-b-2 border-white/20 focus:border-orange-400 py-3 text-xl sm:text-2xl placeholder:text-white/30 outline-none transition-colors"
           />
         )}
@@ -403,7 +474,7 @@ function QuestionStage({
             rows={4}
             value={value?.type === "text" ? value.value : ""}
             onChange={(e) => onChange({ type: "text", value: e.target.value })}
-            placeholder="Escribe aquí…"
+            placeholder={smartPlaceholder(q.question, "Escribe aquí…")}
             className="w-full rounded-2xl bg-white/[0.04] border border-white/10 px-4 py-3 text-base placeholder:text-white/30 outline-none focus:border-orange-400 transition"
           />
         )}
@@ -572,6 +643,122 @@ function Done({ thanks, success }: { thanks: string; success: boolean }) {
       </p>
     </div>
   );
+}
+
+const EMAIL_DOMAINS = [
+  "gmail.com",
+  "outlook.com",
+  "hotmail.com",
+  "yahoo.com",
+  "icloud.com",
+  "live.com",
+];
+
+function EmailInput({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const atIdx = value.indexOf("@");
+  const local = atIdx === -1 ? value : value.slice(0, atIdx);
+  const typedDomain = atIdx === -1 ? "" : value.slice(atIdx + 1).toLowerCase();
+
+  // Show suggestions once there's a local part. Filter by typed domain.
+  const showSuggestions = local.length > 0;
+  const suggestions = showSuggestions
+    ? EMAIL_DOMAINS.filter((d) =>
+        atIdx === -1 ? true : d.startsWith(typedDomain) && d !== typedDomain
+      ).slice(0, 4)
+    : [];
+
+  return (
+    <div>
+      <input
+        autoFocus
+        type="email"
+        inputMode="email"
+        autoComplete="email"
+        list="survey-email-domains"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="tu@correo.com"
+        className="w-full bg-transparent border-0 border-b-2 border-white/20 focus:border-orange-400 py-3 text-xl sm:text-2xl placeholder:text-white/30 outline-none transition-colors"
+      />
+      <datalist id="survey-email-domains">
+        {EMAIL_DOMAINS.map((d) => (
+          <option key={d} value={`${local || "tucorreo"}@${d}`} />
+        ))}
+      </datalist>
+
+      {suggestions.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {suggestions.map((d) => (
+            <button
+              key={d}
+              type="button"
+              onClick={() => onChange(`${local}@${d}`)}
+              className="inline-flex items-center rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] px-3 py-1.5 text-sm text-white/80 backdrop-blur-xl transition active:scale-[0.97]"
+            >
+              <span className="text-white/50">{local}</span>
+              <span className="text-orange-300">@{d}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function smartPlaceholder(question: string, fallback: string): string {
+  const q = question.toLowerCase();
+  if (q.includes("nombre completo"))
+    return "Ej. María Guadalupe López Ramírez";
+  if (q.includes("domicilio") || q.includes("localidad") || q.includes("colonia"))
+    return "Ej. Centro · Irimbo, Mich.";
+  if (q.includes("ocupaci") || q.includes("a qué te dedicas"))
+    return "Ej. Enfermera, estudiante, ama de casa…";
+  if (q.includes("contacto de emergencia"))
+    return "Ej. María López — 786 139 4708";
+  if (q.includes("qué tipo de entrenamiento"))
+    return "Ej. Pesas, yoga, correr, crossfit…";
+  if (q.includes("cuánto tiempo") && q.includes("entrenar"))
+    return "Ej. 6 meses, 2 años, nunca he entrenado…";
+  if (q.includes("enfermedad") || q.includes("diagnóstico"))
+    return "Ej. Hipotiroidismo, anemia, migraña…";
+  if (q.includes("lesión") || q.includes("dolor") || q.includes("cirugía"))
+    return "Ej. Dolor lumbar al cargar peso, cirugía de rodilla 2024…";
+  if (q.includes("medicamento"))
+    return "Ej. Losartán 50mg, metformina…";
+  if (q.includes("embarazo") || q.includes("posparto") || q.includes("otra condición"))
+    return "Ej. Posparto reciente, lactancia, menopausia…";
+  if (q.includes("alergia") || q.includes("intolerancia"))
+    return "Ej. Lácteos, gluten, mariscos…";
+  if (q.includes("alimentos que no consumes"))
+    return "Ej. Carne roja, picante, cerdo…";
+  if (q.includes("horarios") && q.includes("comida"))
+    return "Desayuno 8:00 · Comida 14:00 · Cena 20:00";
+  if (q.includes("principal objetivo"))
+    return "Ej. Bajar 10 kg y tonificar piernas y abdomen…";
+  if (q.includes("cambiar o mejorar"))
+    return "Ej. Mejorar mi energía, dormir mejor, subir fuerza…";
+  if (q.includes("resultado te gustaría lograr"))
+    return "Ej. Entrar a mi vestido talla M y hacer 10 lagartijas seguidas";
+  if (q.includes("algo más") && q.includes("saber"))
+    return "Ej. Trabajo turnos de noche, no puedo entrenar fines de semana…";
+  return fallback;
+}
+
+function yearsBetween(iso: string, now: Date): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return null;
+  const d = new Date(iso + "T00:00:00");
+  if (isNaN(d.getTime())) return null;
+  let age = now.getFullYear() - d.getFullYear();
+  const m = now.getMonth() - d.getMonth();
+  if (m < 0 || (m === 0 && now.getDate() < d.getDate())) age--;
+  if (age < 0 || age > 120) return null;
+  return age;
 }
 
 function launchConfetti() {

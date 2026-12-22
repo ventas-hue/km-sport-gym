@@ -11,6 +11,10 @@ type QSpec = {
   type:
     | "short_text"
     | "long_text"
+    | "date"
+    | "email"
+    | "tel"
+    | "number"
     | "single_choice"
     | "multi_choice"
     | "rating"
@@ -29,11 +33,20 @@ type QSpec = {
 const QUESTIONS: QSpec[] = [
   // 1. DATOS PERSONALES
   { type: "short_text", question: "Nombre completo", required: true },
-  { type: "short_text", question: "Fecha de nacimiento", helpText: "DD/MM/AAAA", required: true },
-  { type: "short_text", question: "Edad", required: true },
+  {
+    type: "date",
+    question: "Fecha de nacimiento",
+    helpText: "Calculamos tu edad automáticamente",
+    required: true,
+  },
   { type: "single_choice", question: "Sexo (opcional)", options: ["Mujer", "Hombre", "Prefiero no decir"] },
-  { type: "short_text", question: "Teléfono / WhatsApp", helpText: "A este número te contactaremos", required: true },
-  { type: "short_text", question: "Correo electrónico" },
+  {
+    type: "tel",
+    question: "Teléfono / WhatsApp",
+    helpText: "A este número te contactaremos",
+    required: true,
+  },
+  { type: "email", question: "Correo electrónico" },
   { type: "short_text", question: "Domicilio (localidad y colonia)" },
   { type: "short_text", question: "Ocupación / ¿A qué te dedicas?" },
   { type: "short_text", question: "Contacto de emergencia y teléfono", required: true },

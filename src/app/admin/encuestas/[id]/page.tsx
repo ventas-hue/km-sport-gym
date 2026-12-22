@@ -16,6 +16,10 @@ import {
 const QUESTION_TYPES = [
   { v: "short_text", l: "Texto corto" },
   { v: "long_text", l: "Texto largo" },
+  { v: "date", l: "Fecha (calendario)" },
+  { v: "email", l: "Email" },
+  { v: "tel", l: "Teléfono" },
+  { v: "number", l: "Número" },
   { v: "single_choice", l: "Opción única" },
   { v: "multi_choice", l: "Opción múltiple" },
   { v: "rating", l: "Rating (estrellas)" },
