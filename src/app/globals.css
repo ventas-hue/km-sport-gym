@@ -579,14 +579,17 @@ input::placeholder, textarea::placeholder {
 /* NPS / Scale pills */
 .scale-row { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .scale-pill {
-  width: 44px; height: 44px;
+  width: 38px; height: 38px;
   display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 14px;
+  border-radius: 12px;
   border: 1px solid rgba(255,255,255,0.1);
   background: rgba(255,255,255,0.03);
-  color: #fff; font-weight: 600; font-size: 14px;
+  color: #fff; font-weight: 600; font-size: 13px;
   cursor: pointer;
   transition: all 0.35s cubic-bezier(0.22, 1.2, 0.36, 1);
+}
+@media (min-width: 640px) {
+  .scale-pill { width: 44px; height: 44px; border-radius: 14px; font-size: 14px; }
 }
 .scale-pill:hover { background: rgba(255,255,255,0.06); transform: translateY(-2px); }
 .scale-pill[data-on="true"] {

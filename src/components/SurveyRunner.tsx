@@ -101,6 +101,14 @@ export default function SurveyRunner({ survey, requireName }: Props) {
   }
   useEffect(setProgressVar, [progress]);
 
+  // Mobile UX: scroll al top al cambiar de pregunta para que el usuario
+  // siempre vea la pregunta completa y no se quede medio tapada bajo
+  // el header fijo.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [step]);
+
   const current =
     step > 0 && step <= totalQuestions ? survey.questions[step - 1] : null;
 
@@ -211,15 +219,15 @@ export default function SurveyRunner({ survey, requireName }: Props) {
       <div className="survey-progress" />
 
       {/* Top bar: title + morphing tab bar */}
-      <header className="px-5 pt-6 sm:px-8 sm:pt-10">
-        <div className="mx-auto flex max-w-xl items-center justify-between gap-4">
+      <header className="px-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-8 sm:pt-10">
+        <div className="mx-auto flex max-w-xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <p className="truncate text-[11px] font-medium uppercase tracking-widest text-white/50">
+            <p className="text-[10px] font-medium uppercase tracking-widest text-white/50">
               LM Sport Gym
             </p>
             <h1 className="truncate text-sm font-semibold">{survey.title}</h1>
           </div>
-          <div className="tabbar" ref={tabBarRef}>
+          <div className="tabbar self-start sm:self-auto" ref={tabBarRef}>
             {phases.map((p, i) => (
               <button
                 key={p.key}
@@ -249,7 +257,7 @@ export default function SurveyRunner({ survey, requireName }: Props) {
       </header>
 
       {/* Stage */}
-      <main className="relative mx-auto flex min-h-[calc(100dvh-220px)] max-w-xl flex-col justify-center px-5 py-10 sm:px-8">
+      <main className="relative mx-auto flex min-h-[calc(100dvh-240px)] max-w-xl flex-col justify-center px-4 py-6 sm:px-8 sm:py-10">
         <div
           key={step}
           className={`stage ${dir === "f" ? "stage-enter-forward" : "stage-enter-backward"}`}
@@ -288,7 +296,12 @@ export default function SurveyRunner({ survey, requireName }: Props) {
 
       {/* Nav bar */}
       {!done && step < totalSteps - 1 && (
-        <footer className="sticky bottom-0 px-5 pb-6 pt-3 sm:px-8 sm:pb-8">
+        <footer
+          className="sticky bottom-0 bg-gradient-to-t from-black/80 via-black/60 to-transparent backdrop-blur-xl px-4 pt-3 sm:px-8"
+          style={{
+            paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))",
+          }}
+        >
           <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
             {step > 0 ? (
               <button
@@ -398,7 +411,6 @@ function QuestionStage({
       <div className="mt-8">
         {q.type === "short_text" && (
           <input
-            autoFocus
             type="text"
             value={value?.type === "text" ? value.value : ""}
             onChange={(e) => onChange({ type: "text", value: e.target.value })}
@@ -410,7 +422,6 @@ function QuestionStage({
         {q.type === "date" && (
           <div>
             <input
-              autoFocus
               type="date"
               value={value?.type === "text" ? value.value : ""}
               onChange={(e) => onChange({ type: "text", value: e.target.value })}
@@ -440,7 +451,6 @@ function QuestionStage({
 
         {q.type === "tel" && (
           <input
-            autoFocus
             type="tel"
             inputMode="tel"
             autoComplete="tel"
@@ -453,7 +463,6 @@ function QuestionStage({
 
         {q.type === "number" && (
           <input
-            autoFocus
             type="number"
             inputMode="numeric"
             min={0}
@@ -480,7 +489,6 @@ function QuestionStage({
 
         {q.type === "long_text" && (
           <textarea
-            autoFocus
             rows={4}
             value={value?.type === "text" ? value.value : ""}
             onChange={(e) => onChange({ type: "text", value: e.target.value })}
@@ -692,22 +700,24 @@ function TimesInput({
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2.5">
       {options.map((label) => (
         <div
           key={label}
-          className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 transition hover:border-white/20"
+          className="flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 transition hover:border-white/20"
         >
-          <span className="text-base font-medium text-white/85">{label}</span>
+          <span className="text-sm sm:text-base font-medium text-white/85 flex-1 min-w-0 truncate">
+            {label}
+          </span>
           <input
             type="time"
             value={parsed[label] ?? ""}
             onChange={(e) => setOne(label, e.target.value)}
-            className="rounded-lg bg-black/40 border border-white/10 px-3 py-2 text-base text-white outline-none focus:border-orange-400 [color-scheme:dark] tabular-nums"
+            className="shrink-0 rounded-lg bg-black/40 border border-white/10 px-2.5 py-2 text-base text-white outline-none focus:border-orange-400 [color-scheme:dark] tabular-nums"
           />
         </div>
       ))}
-      <p className="text-xs text-white/40 pt-1">
+      <p className="text-xs text-white/40 pt-1 px-1">
         Deja en blanco los que no aplican
       </p>
     </div>
@@ -745,7 +755,6 @@ function EmailInput({
   return (
     <div>
       <input
-        autoFocus
         type="email"
         inputMode="email"
         autoComplete="email"
@@ -768,10 +777,10 @@ function EmailInput({
               key={d}
               type="button"
               onClick={() => onChange(`${local}@${d}`)}
-              className="inline-flex items-center rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] px-3 py-1.5 text-sm text-white/80 backdrop-blur-xl transition active:scale-[0.97]"
+              className="inline-flex max-w-full items-center rounded-full border border-white/15 bg-white/[0.04] hover:bg-white/[0.08] px-3 py-1.5 text-sm text-white/80 backdrop-blur-xl transition active:scale-[0.97] overflow-hidden"
             >
-              <span className="text-white/50">{local}</span>
-              <span className="text-orange-300">@{d}</span>
+              <span className="text-white/50 truncate max-w-[40%]">{local}</span>
+              <span className="text-orange-300 truncate">@{d}</span>
             </button>
           ))}
         </div>
