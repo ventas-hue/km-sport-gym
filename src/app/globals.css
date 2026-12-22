@@ -420,9 +420,7 @@ input::placeholder, textarea::placeholder {
   inset: 0;
   background-image: url("/karla-hero.jpg");
   background-size: cover;
-  background-position: center 20%;
-  filter: blur(42px) brightness(0.32) saturate(1.15);
-  transform: scale(1.18);
+  background-position: center 15%;
   z-index: 0;
   pointer-events: none;
 }
@@ -430,10 +428,11 @@ input::placeholder, textarea::placeholder {
   content: "";
   position: fixed;
   inset: 0;
+  /* Vignette + dark bottom para que el texto blanco siga legible,
+     pero manteniendo la foto nítida y visible */
   background:
-    radial-gradient(1200px 600px at 10% -20%, rgba(249,115,22,0.22), transparent 60%),
-    radial-gradient(900px 500px at 110% 110%, rgba(255,210,100,0.14), transparent 60%),
-    linear-gradient(180deg, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.55) 100%);
+    linear-gradient(180deg, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.55) 55%, rgba(0,0,0,0.78) 100%),
+    radial-gradient(ellipse at center, transparent 30%, rgba(0,0,0,0.5) 100%);
   z-index: 0;
   pointer-events: none;
 }
